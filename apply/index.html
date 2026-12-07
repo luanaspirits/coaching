@@ -299,6 +299,18 @@
 (function () {
   var TO_EMAIL = 'Luana@luanaspirits.com';
 
+  /* Applications go to Luana's Google Sheet + inbox (Apps Script). FormSubmit is the backup route. */
+  var LEAD_URL = 'https://script.google.com/macros/s/AKfycbzDwvOpcWt07llRjZPm5n6RZqLMEuJT7fUqZIUQ83G7mJZU-20e4oosX378EODFA42b2A/exec';
+  function sendLead(payload) {
+    function okRes() { return { ok: true, json: function () { return Promise.resolve({ success: true }); } }; }
+    return fetch(LEAD_URL, { method: 'POST', body: JSON.stringify(payload) })
+      .then(function (r) { return r.json(); })
+      .then(function (d) { if (!d || d.success !== true) throw new Error((d && d.message) || 'sheet'); return okRes(); })
+      .catch(function () {
+        return fetch('https://formsubmit.co/ajax/' + TO_EMAIL, { method: 'POST', headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' }, body: JSON.stringify(payload) });
+      });
+  }
+
   // stars
   var st = document.getElementById('stars');
   for (var i = 0; i < 70; i++) {
@@ -419,11 +431,7 @@
     var payload = { _subject: 'Business Coaching Application | ' + val('name'), _replyto: val('email'), _template: 'box', _captcha: 'false' };
     answers().forEach(function (r) { payload[r[0].toUpperCase()] = r[1] || '(left blank)'; });
     btn.disabled = true; btn.textContent = 'Sending...'; err.textContent = '';
-    fetch('https://formsubmit.co/ajax/' + TO_EMAIL, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
-      body: JSON.stringify(payload)
-    }).then(function (res) {
+    sendLead(payload).then(function (res) {
       return res.json().catch(function () { return {}; }).then(function (data) {
         if (!res.ok || String(data.success) === 'false') throw new Error('fail');
         show(steps.indexOf(stepById('done')));
